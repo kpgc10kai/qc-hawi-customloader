@@ -1,0 +1,69 @@
+# qc-hawi-customloader
+
+[中文](README.md) | English
+
+TZ has a fail-open in TA verification: as long as the hash segment is
+unchanged, an abnormal code segment is still accepted. Therefore any TA that
+is not PIL-signed by XBL but is verified and loaded by TZ — such as
+`keymaster` and `uefisecapp` — can be modified.
+
+This leads to two approaches:
+
+1. **Persistent unlock**: modify `keymaster` directly and write
+   `is_unlocked` and `is_unlock_critical` to RPMB. This gives a persistent
+   unlock and applies to devices without a second-stage unlock check, such as
+   Xiaomi and OnePlus.
+2. **Load a custom EFI**: modify `uefisecapp` to change the UEFI
+   `BootOrder` / `BootNext` variables so OSLoader loads an arbitrary EFI
+   before LinuxLoader (ABL, now called `android_esp`). The EFI can be placed
+   anywhere; this release uses `qmcs` as the example.
+
+This also allows a pseudo-relock: the custom EFI installs a resident
+in-memory hook on `LoadImage`, patches two bits when control returns to
+LinuxLoader, and makes AVB verification always succeed. Arbitrary partitions
+can then boot without unlocking the bootloader.
+
+It also includes a superfastboot based on gbl root canoe, so BL-restricted
+devices such as vivo and Redmi still have a usable fastboot.
+
+Because the bootloader is not unlocked, vendor second-stage unlock checks
+(`unlock2`) are irrelevant.
+
+The EFI performs feature matching against the AVB code, so it can work across
+brands on the hawi generation.
+
+## Usage
+
+Use the uefisecapp patch script on your device's original, matching
+`uefisecapp`, then flash it. You need temporary root first.
+
+Also flash `qmcs` (which stores the EFI) to enable the pseudo-relock and
+superfastboot.
+
+For unlock, run the keymaster patch script on the device's original
+`keymaster`, then flash it for a permanent unlock.
+
+Preferably restore the official `keymaster` afterward, but **do not restore
+`uefisecapp`**. Restoring it restores `BootOrder`, the EFI will not start on
+the next boot, and the device can be bricked.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `keymaster-patcher.py` | Keymaster patch: writes the RPMB unlock state (`temporary` / `permanent`; permanent supports the `ordinary` / `critical` / `relock` templates) |
+| `uefisecapp-patcher.py` | UefiSecApp patch: injects `SecureBoot=0` and `BootNext` / `Boot####` pointing to `\EFI\Boot\BootMenu.efi`; does not write RPMB |
+| `qmcs-release.img` | 30 MiB, 4K FAT12 qmcs image: `EFI/Boot/BootMenu.efi` (minimal BootMenu + superfastboot) and `efisp/MemPatchDrv.efi` (resident hook that makes the feature-matched AVB path always succeed) |
+
+Use each patch script's `--help` for its exact options.
+
+## Warning
+
+For research and recovery on devices you own only. Flashing carries risk;
+keep a partition-level backup of the original device before any operation so
+you can roll back.
+
+## Translation note
+
+This is an English translation of `README.md`. If the two differ, the Chinese
+README and the scripts are authoritative.

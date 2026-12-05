@@ -1,5 +1,7 @@
 # qc-hawi-customloader
 
+[中文](README.md) | [English](README_EN.md)
+
 TZ 内有一个 fail open：验 TA 的时候只要 hash 段不变，即使 seg 段异常也会当作成功通过。
 所以只要是非 PIL（xbl 验签）、经过 TZ 验签并加载的 TA（如 keymaster、uefisecapp）都可以被篡改。
 
