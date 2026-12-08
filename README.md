@@ -23,6 +23,14 @@ patch 两位，让 AVB 校验恒通过，以此实现不解锁 BL 启动任意�
 
 由于我写的这版 EFI 是特征匹配 AVB 部分并处理的，在 hawi 这代是可以跨品牌通杀的。
 
+## 机型配置
+
+- **OnePlus 16（PYB110，`art`）**：请阅读
+  [devices/op16/README.md](devices/op16/README.md)。该机 qmcs 为 128 MiB，并包含
+  demura 校正数据，**不要直接刷通用的 30 MiB `qmcs-release.img`**。请使用 OP16 的
+  qmcs 合成脚本，并使用该机匹配的 `.301` uefisecapp。
+- 验证记录：[devices/op16/TEST-MATRIX.md](devices/op16/TEST-MATRIX.md)。
+
 ## 使用方法
 
 UEfisecapp patch 脚本处理你的原机原版本 uefisecapp，然后刷入，当然在这之前你得有临时 root。

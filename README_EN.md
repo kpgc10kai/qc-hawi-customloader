@@ -32,6 +32,15 @@ Because the bootloader is not unlocked, vendor second-stage unlock checks
 The EFI performs feature matching against the AVB code, so it can work across
 brands on the hawi generation.
 
+## Device profiles
+
+- **OnePlus 16 (PYB110, `art`)**: see
+  [devices/op16/README.md](devices/op16/README.md).  The generic 30 MiB
+  `qmcs-release.img` must not be flashed directly on this device because the
+  128 MiB qmcs partition also holds the panel demura calibration.  Use the
+  OP16 composition helper and the matching `.301` uefisecapp.
+- Validation results: [devices/op16/TEST-MATRIX.md](devices/op16/TEST-MATRIX.md).
+
 ## Usage
 
 Use the uefisecapp patch script on your device's original, matching
