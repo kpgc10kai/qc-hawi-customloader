@@ -1,56 +1,90 @@
-# qc-hawi-customloader
+# qc-hawi-customloader for OnePlus 16 (PYB110)
 
-[中文](README.md) | [English](README_EN.md)
+[English](README.md) | [中文](README_zh.md)
 
-TZ 内有一个 fail open：验 TA 的时候只要 hash 段不变，即使 seg 段异常也会当作成功通过。
-所以只要是非 PIL（xbl 验签）、经过 TZ 验签并加载的 TA（如 keymaster、uefisecapp）都可以被篡改。
+This fork is maintained for the **OnePlus 16 (PYB110, `art`, ColorOS
+17.0.2.301)**. It adds an OP16 device profile to the upstream
+`qc-hawi-customloader` design.
 
-由此衍生出两种玩法：
+- Device profile: [devices/op16/README.md](devices/op16/README.md)
+- Validation matrix: [devices/op16/TEST-MATRIX.md](devices/op16/TEST-MATRIX.md)
 
-1. **持久化解锁**：直接修改 keymaster，写入 RPMB 的 is unlocked 和 is critical unlocked，
-   从而实现持久化解锁。这种适用于小米、一加这类没有解锁二层验证的机型。
-2. **加载自定义 EFI**：通过 uefisecapp 修改 UEFI 变量 BootOrder/BootNext，让 OSLoader 在
-   加载 LinuxLoader（ABL，现名 android_esp）之前先加载任意 EFI。这个 EFI 随便找个地方放
-   就行，这里示例是 qmcs。
+TZ has a fail-open in TA verification: as long as the hash segment is
+unchanged, an abnormal code segment is still accepted. Therefore any TA that
+is not PIL-signed by XBL but is verified and loaded by TZ — such as
+`keymaster` and `uefisecapp` — can be modified.
 
-由此可以实现伪回锁：自定义 EFI 给 LoadImage 挂一个驻留内存的 hook，返回到 LinuxLoader 时
-patch 两位，让 AVB 校验恒通过，以此实现不解锁 BL 启动任意分区。
+This leads to two approaches:
 
-同时基于 gbl root canoe 做了一版 superfastboot，这样即使像 vivo、红魔这种 BL 受限的机型，
-也不至于没有 fastboot 用。
+1. **Persistent unlock**: modify `keymaster` directly and write
+   `is_unlocked` and `is_unlock_critical` to RPMB. This gives a persistent
+   unlock and applies to devices without a second-stage unlock check, such as
+   Xiaomi and OnePlus.
+2. **Load a custom EFI**: modify `uefisecapp` to change the UEFI
+   `BootOrder` / `BootNext` variables so OSLoader loads an arbitrary EFI
+   before LinuxLoader (ABL, now called `android_esp`). The EFI can be placed
+   anywhere; this release uses `qmcs` as the example.
 
-由于不解锁，所以 vivo 和红魔这类厂商的解锁二层校验机制（unlock2）就没有用武之地。
+This also allows a pseudo-relock: the custom EFI installs a resident
+in-memory hook on `LoadImage`, patches two bits when control returns to
+LinuxLoader, and makes AVB verification always succeed. Arbitrary partitions
+can then boot without unlocking the bootloader.
 
-由于我写的这版 EFI 是特征匹配 AVB 部分并处理的，在 hawi 这代是可以跨品牌通杀的。
+It also includes a superfastboot based on gbl root canoe, so BL-restricted
+devices such as vivo and Redmi still have a usable fastboot.
 
-## 机型配置
+Because the bootloader is not unlocked, vendor second-stage unlock checks
+(`unlock2`) are irrelevant.
 
-- **OnePlus 16（PYB110，`art`）**：请阅读
-  [devices/op16/README.md](devices/op16/README.md)。该机 qmcs 为 128 MiB，并包含
-  demura 校正数据，**不要直接刷通用的 30 MiB `qmcs-release.img`**。请使用 OP16 的
-  qmcs 合成脚本，并使用该机匹配的 `.301` uefisecapp。
-- 验证记录：[devices/op16/TEST-MATRIX.md](devices/op16/TEST-MATRIX.md)。
+The EFI performs feature matching against the AVB code, so it can work across
+brands on the hawi generation.
 
-## 使用方法
+## OnePlus 16 notes
 
-UEfisecapp patch 脚本处理你的原机原版本 uefisecapp，然后刷入，当然在这之前你得有临时 root。
-同时再刷入 qmcs（存放 EFI），来实现伪回锁和 superfastboot。
+```text
+- qmcs is 128 MiB and also contains panel demura calibration.
+- Do not flash the generic 30 MiB qmcs-release.img on OP16.
+- Compose the OP16 qmcs from the stock qmcs and the OP16 device profile.
+- Use the matching stock .301 uefisecapp.
+- Do not patch keymaster when the bootloader is already unlocked.
+```
 
-解锁的话直接 keymaster patch 脚本处理原机 keymaster，刷入即可永久开锁。
+## Device profiles
 
-最好还原一下官方的 keymaster，但是 **uefisecapp 不要还原**，不然 BootOrder 会复原，
-EFI 下一次不再启动，就砖机了。
+- **OnePlus 16 (PYB110, `art`)**: see
+  [devices/op16/README.md](devices/op16/README.md). The generic 30 MiB
+  `qmcs-release.img` must not be flashed directly on this device because the
+  128 MiB qmcs partition also holds the panel demura calibration. Use the
+  OP16 composition helper and the matching `.301` uefisecapp.
+- Validation results: [devices/op16/TEST-MATRIX.md](devices/op16/TEST-MATRIX.md).
 
-## 文件
+## Usage
 
-| 文件 | 说明 |
+Use the uefisecapp patch script on your device's original, matching
+`uefisecapp`, then flash it. You need temporary root first.
+
+Also flash `qmcs` (which stores the EFI) to enable the pseudo-relock and
+superfastboot.
+
+For unlock, run the keymaster patch script on the device's original
+`keymaster`, then flash it for a permanent unlock.
+
+Preferably restore the official `keymaster` afterward, but **do not restore
+`uefisecapp`**. Restoring it restores `BootOrder`, the EFI will not start on
+the next boot, and the device can be bricked.
+
+## Files
+
+| File | Purpose |
 |---|---|
-| `keymaster-patcher.py` | keymaster 补丁：写入 RPMB 解锁状态（temporary / permanent，permanent 支持 ordinary / critical / relock 模板） |
-| `uefisecapp-patcher.py` | uefisecapp 补丁：注入 SecureBoot=0 与 BootNext/Boot#### 指向 `\EFI\Boot\BootMenu.efi`，不写 RPMB |
-| `qmcs-release.img` | 30 MiB 4K FAT12 qmcs 镜像：`EFI/Boot/BootMenu.efi`（最小 BootMenu + superfastboot）与 `efisp/MemPatchDrv.efi`（特征匹配 AVB 恒成功的驻留 hook） |
+| `keymaster-patcher.py` | Keymaster patch: writes the RPMB unlock state (`temporary` / `permanent`; permanent supports the `ordinary` / `critical` / `relock` templates) |
+| `uefisecapp-patcher.py` | UefiSecApp patch: injects `SecureBoot=0` and `BootNext` / `Boot####` pointing to `\EFI\Boot\BootMenu.efi`; does not write RPMB |
+| `qmcs-release.img` | 30 MiB, 4K FAT12 qmcs image: `EFI/Boot/BootMenu.efi` (minimal BootMenu + superfastboot) and `efisp/MemPatchDrv.efi` (resident hook that makes the feature-matched AVB path always succeed) |
 
-补丁脚本用法以各自 `--help` 为准。
+Use each patch script's `--help` for its exact options.
 
-## 注意
+## Warning
 
-仅供自有设备的研究与恢复用途。刷机有风险，操作前请保留原机分区镜像以便回滚。
+For research and recovery on devices you own only. Flashing carries risk;
+keep a partition-level backup of the original device before any operation so
+you can roll back.
