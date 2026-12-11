@@ -49,14 +49,42 @@ patch 两位，让 AVB 校验恒通过，以此实现不解锁 BL 启动任意�
 
 ## 使用方法
 
-UEfisecapp patch 脚本处理你的原机原版本 uefisecapp，然后刷入，当然在这之前你得有临时 root。
-同时再刷入 qmcs（存放 EFI），来实现伪回锁和 superfastboot。
+### Locked 设备：实际解锁
 
-解锁的话直接 keymaster patch 脚本处理原机 keymaster，刷入即可永久开锁。
+如果 bootloader 处于 locked，并且目标是真正解锁：
 
-最好还原一下官方的 keymaster，但是 **uefisecapp 不要还原**，不然 BootOrder 会复原，
-EFI 下一次不再启动，就砖机了。
+```text
+1. 获取临时 root
+2. 备份当前 keymaster_<slot>
+3. 用匹配的 stock keymaster 打补丁
+     keymaster-patcher.py -m permanent -t critical
+4. 将 patched image 写入 keymaster_<slot>
+5. 重启
+6. 确认 RPMB 解锁状态和 Android 启动
+7. 如有需要，恢复官方 keymaster
+   RPMB 的解锁状态会保留
+```
 
+此解锁路径不需要 `uefisecapp` / `qmcs`。
+它们用于伪回锁、Superfastboot 和 AVB hook。
+
+### 已经 unlocked：伪回锁 / Superfastboot
+
+已经 unlocked 的设备，除非有明确理由，否则不要 patch keymaster。
+
+```text
+1. 获取临时 root
+2. 用匹配的 stock uefisecapp 打补丁
+     uefisecapp-patcher.py
+3. 合成并 flash qmcs
+4. 重启
+```
+
+使用 qmcs entry 期间，**不要恢复 uefisecapp**。
+恢复后会还原 BootOrder，下一次 EFI 不会启动，可能变砖。
+
+OP16 请使用 OP16 的 qmcs 合成 helper 和匹配的 `.301` uefisecapp。
+不要直接刷通用的 30 MiB qmcs image。
 ## 文件
 
 | 文件 | 说明 |

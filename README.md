@@ -60,18 +60,44 @@ brands on the hawi generation.
 
 ## Usage
 
-Use the uefisecapp patch script on your device's original, matching
-`uefisecapp`, then flash it. You need temporary root first.
+### Locked device: actual unlock
 
-Also flash `qmcs` (which stores the EFI) to enable the pseudo-relock and
-superfastboot.
+Use this when the bootloader is locked and the goal is a real unlock.
 
-For unlock, run the keymaster patch script on the device's original
-`keymaster`, then flash it for a permanent unlock.
+```text
+1. Obtain temporary root.
+2. Back up the current keymaster_<slot>.
+3. Patch the matching stock keymaster:
+     keymaster-patcher.py -m permanent -t critical
+4. Write the patched image to keymaster_<slot>.
+5. Reboot.
+6. Verify the RPMB unlock state and Android boot.
+7. Optionally restore the official keymaster.
+   The RPMB unlock state remains after the restore.
+```
 
-Preferably restore the official `keymaster` afterward, but **do not restore
-`uefisecapp`**. Restoring it restores `BootOrder`, the EFI will not start on
-the next boot, and the device can be bricked.
+`uefisecapp` and `qmcs` are **not required** for this unlock path. They are
+for pseudo-relock, Superfastboot, and AVB hooking.
+
+### Already unlocked: pseudo-relock / Superfastboot
+
+Do **not** patch keymaster on an already unlocked device unless you have a
+specific reason.
+
+```text
+1. Obtain temporary root.
+2. Patch the matching stock uefisecapp:
+     uefisecapp-patcher.py
+3. Compose and flash qmcs.
+4. Reboot.
+```
+
+**Do not restore `uefisecapp`** while the qmcs entry is in use. Restoring it
+restores `BootOrder`; the EFI will not start on the next boot, and the device
+can be bricked.
+
+For OP16, use the OP16 qmcs composition helper and the matching `.301`
+uefisecapp. Do not flash the generic 30 MiB qmcs image.
 
 ## Files
 
